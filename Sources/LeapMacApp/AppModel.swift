@@ -18,6 +18,20 @@ final class AppModel: ObservableObject {
     @Published private(set) var log: [GestureLogEntry] = []
     @Published private(set) var lastFired: GestureLogEntry?
 
+    /// Which sequence (if any) is currently capturing live gestures.
+    @Published var recordingSequenceID: GestureSequence.ID?
+    var isRecording: Bool { recordingSequenceID != nil }
+
+    /// The on-screen gesture HUD.
+    let hud = HUDModel()
+    private lazy var overlay = OverlayController(hud: hud)
+    @Published var overlayEnabled: Bool = (UserDefaults.standard.object(forKey: "overlayEnabled") as? Bool) ?? true {
+        didSet {
+            UserDefaults.standard.set(overlayEnabled, forKey: "overlayEnabled")
+            overlay.setEnabled(overlayEnabled)
+        }
+    }
+
     private let source = LeapCTrackingSource()
     private let recognizers = GestureEngine.defaultRecognizers()
     private let matcher = SequenceMatcher()
@@ -49,6 +63,7 @@ final class AppModel: ObservableObject {
     init() {
         load()
         syncMatcher()
+        overlay.setEnabled(overlayEnabled)
         start()
     }
 
@@ -95,6 +110,7 @@ final class AppModel: ObservableObject {
     }
 
     func delete(_ id: GestureSequence.ID) {
+        if recordingSequenceID == id { recordingSequenceID = nil }
         sequences.removeAll { $0.id == id }
         sequencesChanged()
     }
@@ -126,9 +142,11 @@ final class AppModel: ObservableObject {
             let events = recognizers.flatMap { $0.process(frame) }
             for event in events {
                 append(GestureLogEntry(text: event.description))
+                if overlayEnabled, let label = Self.hudLabel(event) { hud.show(label, isSequence: false) }
+                if isRecording { recordStep(event); continue }
                 if enabled { fire(matcher.process(event, now: frame.time)) }
             }
-            if enabled { fire(matcher.flush(now: frame.time)) }
+            if enabled, !isRecording { fire(matcher.flush(now: frame.time)) }
         }
     }
 
@@ -136,9 +154,40 @@ final class AppModel: ObservableObject {
         for seq in fired {
             do { try runner.run(seq.action) }
             catch { append(GestureLogEntry(text: "✗ \(seq.name): \(error)")) ; continue }
+            if overlayEnabled { hud.show(seq.name, isSequence: true) }
             let entry = GestureLogEntry(text: "▶ \(seq.name)  ·  \(seq.action)", fired: true)
             lastFired = entry
             append(entry)
+        }
+    }
+
+    // MARK: recording
+
+    func startRecording(_ id: GestureSequence.ID) {
+        if let idx = sequences.firstIndex(where: { $0.id == id }) { sequences[idx].steps.removeAll() }
+        recordingSequenceID = id
+    }
+
+    func stopRecording() {
+        recordingSequenceID = nil
+        sequencesChanged()
+    }
+
+    private func recordStep(_ event: GestureEvent) {
+        let d = GesturePattern.descriptor(event.kind)
+        if d.phase == "ended" { return } // capture each gesture once, not its release
+        guard let id = recordingSequenceID,
+              let idx = sequences.firstIndex(where: { $0.id == id }) else { return }
+        sequences[idx].steps.append(GesturePattern(gesture: d.name))
+    }
+
+    /// Friendly HUD label; nil for events we don't flash (gesture releases).
+    static func hudLabel(_ event: GestureEvent) -> String? {
+        switch event.kind {
+        case .swipe(let dir):               return "swipe \(dir.rawValue)"
+        case .pinch(.began):                return "pinch"
+        case .grab(.began):                 return "grab"
+        case .pinch(.ended), .grab(.ended): return nil
         }
     }
 

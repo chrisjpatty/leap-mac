@@ -2,7 +2,10 @@ import SwiftUI
 import LeapBindings
 
 struct SequenceEditorView: View {
+    @ObservedObject var model: AppModel
     @Binding var sequence: GestureSequence
+
+    private var isRecordingThis: Bool { model.recordingSequenceID == sequence.id }
 
     var body: some View {
         ScrollView {
@@ -27,16 +30,38 @@ struct SequenceEditorView: View {
             HStack {
                 Text("Gesture sequence").font(.headline)
                 Spacer()
-                Button { sequence.steps.append(GesturePattern(gesture: "swipe-right")) } label: {
-                    Label("Add step", systemImage: "plus")
+                if isRecordingThis {
+                    Button(role: .destructive) { model.stopRecording() } label: {
+                        Label("Stop", systemImage: "stop.circle.fill")
+                    }
+                } else {
+                    Button { model.startRecording(sequence.id) } label: {
+                        Label("Record", systemImage: "record.circle")
+                    }
+                    .tint(.red)
+                    Button { sequence.steps.append(GesturePattern(gesture: "swipe-right")) } label: {
+                        Label("Add step", systemImage: "plus")
+                    }
                 }
-                .buttonStyle(.borderless)
             }
-            Text("Perform these gestures in order to trigger the action.")
-                .font(.caption).foregroundStyle(.secondary)
+            .buttonStyle(.borderless)
+            .disabled(model.isRecording && !isRecordingThis)
+
+            if isRecordingThis {
+                Label("Recording — perform your gestures; each becomes a step. Click Stop when done.",
+                      systemImage: "record.circle.fill")
+                    .font(.caption).foregroundStyle(.red)
+            } else {
+                Text("Perform these gestures in order to trigger the action.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
 
             ForEach(sequence.steps.indices, id: \.self) { i in
                 stepRow(index: i)
+            }
+            if sequence.steps.isEmpty {
+                Text(isRecordingThis ? "Waiting for gestures…" : "No steps yet — Record or Add step.")
+                    .font(.caption).foregroundStyle(.secondary).padding(.vertical, 4)
             }
         }
     }

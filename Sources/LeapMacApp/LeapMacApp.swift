@@ -36,6 +36,7 @@ struct MenuBarContent: View {
             .font(.caption)
 
         Toggle("Gestures enabled", isOn: $model.enabled)
+        Toggle("Show gesture overlay", isOn: $model.overlayEnabled)
 
         if let last = model.lastFired {
             Text("Last: \(last.text)").font(.caption).foregroundStyle(.secondary)

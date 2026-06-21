@@ -28,6 +28,8 @@ struct DesignerView: View {
                 .foregroundStyle(model.isStreaming ? .green : .orange)
             Text(model.statusText).font(.headline)
             Spacer()
+            Toggle("Overlay", isOn: $model.overlayEnabled)
+                .toggleStyle(.switch)
             Toggle("Enabled", isOn: $model.enabled)
                 .toggleStyle(.switch)
         }
@@ -66,7 +68,7 @@ struct DesignerView: View {
 
     @ViewBuilder private var detail: some View {
         if let id = selection, let idx = model.sequences.firstIndex(where: { $0.id == id }) {
-            SequenceEditorView(sequence: Binding(
+            SequenceEditorView(model: model, sequence: Binding(
                 get: { model.sequences[idx] },
                 set: { model.sequences[idx] = $0 }))
                 .id(id)
