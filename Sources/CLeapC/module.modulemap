@@ -1,0 +1,12 @@
+// Bridges Ultraleap's closed-source LeapC tracking library into Swift.
+//
+// The real header (<LeapC.h>) ships with the Ultraleap runtime; its directory
+// is supplied at build time by the LeapDriver target (-I$(leapSDKPath)/include),
+// so this module stays agnostic to the install location. `shim.h` just pulls it
+// in. The module is only resolved when something `import CLeapC`s it, so the rest
+// of the package builds even without the runtime installed.
+module CLeapC {
+    header "shim.h"
+    link "LeapC"
+    export *
+}
