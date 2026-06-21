@@ -19,7 +19,8 @@ final class HUDModel: ObservableObject {
         clearTask?.cancel()
         let hold = isSequence ? 1.6 : 1.0
         clearTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(hold))
+            do { try await Task.sleep(for: .seconds(hold)) }
+            catch { return } // replaced by a newer item — don't clear it
             self?.item = nil
         }
     }

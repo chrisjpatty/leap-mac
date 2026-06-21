@@ -93,7 +93,8 @@ final class AppModel: ObservableObject {
         syncMatcher()
         saveTask?.cancel()
         saveTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(1))
+            do { try await Task.sleep(for: .seconds(1)) }
+            catch { return } // superseded by a newer edit
             self?.save()
         }
     }
