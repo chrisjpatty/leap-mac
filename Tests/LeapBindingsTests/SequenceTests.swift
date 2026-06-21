@@ -69,6 +69,26 @@ final class SequenceTests: XCTestCase {
         XCTAssertEqual(m.flush(now: 1.1).map(\.name), ["Short"])    // window elapsed → Short fires
     }
 
+    func testOnlyOneFiresAndListOrderSetsPrecedence() {
+        func upSwipe(_ fingers: Int) -> GestureEvent {
+            GestureEvent(kind: .swipe(.up), chirality: .right, position: .zero, time: 0, fingerCount: fingers)
+        }
+        let specific = GestureSequence(name: "two-finger",
+                                       steps: [GesturePattern(gesture: "swipe-up", fingers: 2)], action: .shell("a"))
+        let general = GestureSequence(name: "any",
+                                      steps: [GesturePattern(gesture: "swipe-up")], action: .shell("b"))
+
+        // specific listed first → it wins on a 2-finger swipe (exactly one fires)
+        let fired = SequenceMatcher(sequences: [specific, general]).process(upSwipe(2), now: 0)
+        XCTAssertEqual(fired.map(\.name), ["two-finger"])
+
+        // a 3-finger swipe only matches the general rule
+        XCTAssertEqual(SequenceMatcher(sequences: [specific, general]).process(upSwipe(3), now: 0).map(\.name), ["any"])
+
+        // general listed first → list order makes it win even for 2 fingers
+        XCTAssertEqual(SequenceMatcher(sequences: [general, specific]).process(upSwipe(2), now: 0).map(\.name), ["any"])
+    }
+
     func testConfigRoundTrips() throws {
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("leapmac-seq-test-\(UUID().uuidString).json")

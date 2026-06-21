@@ -68,6 +68,11 @@ public final class SequenceMatcher {
             }
         }
 
+        // Precedence: the longest chain wins (a multi-gesture sequence beats a
+        // single gesture that is its prefix); among equal-length matches, the one
+        // earliest in the user's list wins (`completed` is in list order, and
+        // max(by:) keeps the first of equal maxima). So order specific rules above
+        // general ones — e.g. "2-finger swipe-up" above "any swipe-up".
         guard let winner = completed.max(by: { $0.steps.count < $1.steps.count }) else { return [] }
 
         // Defer if a longer chain that this one prefixes is still progressing.

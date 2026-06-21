@@ -51,6 +51,9 @@ struct DesignerView: View {
                     }
                     .tag(seq.id)
                 }
+                .onMove { from, to in
+                    model.sequences.move(fromOffsets: from, toOffset: to)
+                }
             }
             Divider()
             HStack {
@@ -60,6 +63,7 @@ struct DesignerView: View {
                 } label: { Image(systemName: "minus") }
                 .disabled(selection == nil)
                 Spacer()
+                Text("drag to set priority").font(.caption2).foregroundStyle(.tertiary)
             }
             .buttonStyle(.borderless)
             .padding(6)
