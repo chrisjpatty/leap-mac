@@ -61,12 +61,11 @@ public struct BindingConfig: Sendable, Codable {
         return try enc.encode(self)
     }
 
-    /// A starter config demonstrating each action type.
+    /// A starter config: swipe between desktops, swipe up for Mission Control.
+    /// Works out of the box on any Mac (Ctrl+←/→/↑ are the system Space shortcuts).
     public static let sample = BindingConfig(bindings: [
-        Binding(gesture: "swipe-right", action: .keystroke("right", [.control])), // next Space
-        Binding(gesture: "swipe-left",  action: .keystroke("left",  [.control])), // prev Space
+        Binding(gesture: "swipe-left",  action: .keystroke("left",  [.control])), // previous desktop
+        Binding(gesture: "swipe-right", action: .keystroke("right", [.control])), // next desktop
         Binding(gesture: "swipe-up",    action: .keystroke("up",    [.control])), // Mission Control
-        Binding(gesture: "pinch", hand: "right", action: .shortcut("New Note")),
-        Binding(gesture: "grab",  hand: "left",  action: .shell("osascript -e 'display notification \"grabbed\"'")),
     ])
 }
