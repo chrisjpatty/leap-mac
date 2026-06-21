@@ -41,8 +41,13 @@ struct MenuBarContent: View {
         if let last = model.lastFired {
             Text("Last: \(last.text)").font(.caption).foregroundStyle(.secondary)
         }
+        if let err = model.lastActionError {
+            Text("⚠️ \(err)").font(.caption).foregroundStyle(.red)
+        }
 
         Divider()
+
+        Button("Authorize keystroke control…") { model.authorizeKeystrokes() }
 
         Button("Open Designer…") {
             NSApp.setActivationPolicy(.regular)

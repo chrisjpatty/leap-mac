@@ -17,6 +17,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var liveHands: [HandSummary] = []
     @Published private(set) var log: [GestureLogEntry] = []
     @Published private(set) var lastFired: GestureLogEntry?
+    @Published private(set) var lastActionError: String?
 
     /// Which sequence (if any) is currently capturing live gestures.
     @Published var recordingSequenceID: GestureSequence.ID?
@@ -153,12 +154,34 @@ final class AppModel: ObservableObject {
 
     private func fire(_ fired: [GestureSequence]) {
         for seq in fired {
-            do { try runner.run(seq.action) }
-            catch { append(GestureLogEntry(text: "✗ \(seq.name): \(error)")) ; continue }
+            // Always confirm recognition first — independent of whether the action succeeds.
             if overlayEnabled { hud.show(seq.name, isSequence: true) }
             let entry = GestureLogEntry(text: "▶ \(seq.name)  ·  \(seq.action)", fired: true)
             lastFired = entry
             append(entry)
+            do {
+                try runner.run(seq.action)
+                lastActionError = nil
+            } catch {
+                lastActionError = "\(seq.name): \(error)"
+                append(GestureLogEntry(text: "   ✗ \(error)"))
+            }
+        }
+    }
+
+    /// Deliberately trigger the "control System Events" Automation prompt so the
+    /// user can grant keystroke permission outside of a live gesture.
+    func authorizeKeystrokes() {
+        var err: NSDictionary?
+        NSAppleScript(source: "tell application \"System Events\" to count processes")?
+            .executeAndReturnError(&err)
+        if let err {
+            let msg = (err[NSAppleScript.errorMessage] as? String) ?? "\(err)"
+            lastActionError = "Authorization failed: \(msg)"
+            append(GestureLogEntry(text: "✗ keystroke authorization: \(msg)"))
+        } else {
+            lastActionError = nil
+            append(GestureLogEntry(text: "✓ keystroke control authorized"))
         }
     }
 
