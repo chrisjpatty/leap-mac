@@ -11,7 +11,7 @@ let leapSDKPath = Context.environment["LEAPSDK_PATH"]
 
 let package = Package(
     name: "LeapMac",
-    platforms: [.macOS(.v13)],
+    platforms: [.macOS(.v14)],
     products: [
         // Pure-Swift, hardware-agnostic. Build & test these on any Mac.
         .library(name: "LeapCore", targets: ["LeapCore"]),
@@ -22,6 +22,7 @@ let package = Package(
         .library(name: "LeapDriver", targets: ["LeapDriver"]),
         .executable(name: "leap-monitor", targets: ["leap-monitor"]),
         .executable(name: "leap-bind", targets: ["leap-bind"]),
+        .executable(name: "LeapMacApp", targets: ["LeapMacApp"]),
     ],
     targets: [
         // MARK: Pure Swift (no LeapC dependency) ----------------------------
@@ -71,6 +72,10 @@ let package = Package(
         ),
         .executableTarget(
             name: "leap-bind",
+            dependencies: ["LeapDriver", "LeapGestures", "LeapCore", "LeapBindings"]
+        ),
+        .executableTarget(
+            name: "LeapMacApp",
             dependencies: ["LeapDriver", "LeapGestures", "LeapCore", "LeapBindings"]
         ),
     ]

@@ -10,7 +10,7 @@ import LeapGestures
 /// - `gesture`: "swipe-left/right/up/down", "pinch", or "grab".
 /// - `hand`: "left" / "right", or omit for either hand.
 /// - `phase`: for pinch/grab only — "began" (default) or "ended".
-public struct Binding: Sendable, Codable, Equatable {
+public struct GestureBinding: Sendable, Codable, Equatable {
     public var gesture: String
     public var hand: String?
     public var phase: String?
@@ -25,31 +25,15 @@ public struct Binding: Sendable, Codable, Equatable {
 
     /// Does this rule fire for the given gesture event?
     public func matches(_ event: GestureEvent) -> Bool {
-        let d = Binding.descriptor(event.kind)
-        guard gesture.lowercased() == d.name else { return false }
-        if let hand, hand.lowercased() != event.chirality.rawValue { return false }
-        if let eventPhase = d.phase {
-            // Continuous gestures carry a phase; default a rule to "began".
-            return (phase?.lowercased() ?? "began") == eventPhase
-        }
-        return true
-    }
-
-    /// Canonical ("swipe-left", nil) / ("pinch", "began") descriptor for an event.
-    public static func descriptor(_ kind: GestureEvent.Kind) -> (name: String, phase: String?) {
-        switch kind {
-        case .swipe(let d): return ("swipe-\(d.rawValue)", nil)
-        case .pinch(let p): return ("pinch", p.rawValue)
-        case .grab(let p):  return ("grab", p.rawValue)
-        }
+        GesturePattern(gesture: gesture, hand: hand, phase: phase).matches(event)
     }
 }
 
 /// A loadable set of bindings — the on-disk config format.
 public struct BindingConfig: Sendable, Codable {
-    public var bindings: [Binding]
+    public var bindings: [GestureBinding]
 
-    public init(bindings: [Binding]) { self.bindings = bindings }
+    public init(bindings: [GestureBinding]) { self.bindings = bindings }
 
     public static func load(from url: URL) throws -> BindingConfig {
         try JSONDecoder().decode(BindingConfig.self, from: Data(contentsOf: url))
@@ -64,8 +48,8 @@ public struct BindingConfig: Sendable, Codable {
     /// A starter config: swipe between desktops, swipe up for Mission Control.
     /// Works out of the box on any Mac (Ctrl+←/→/↑ are the system Space shortcuts).
     public static let sample = BindingConfig(bindings: [
-        Binding(gesture: "swipe-left",  action: .keystroke("left",  [.control])), // previous desktop
-        Binding(gesture: "swipe-right", action: .keystroke("right", [.control])), // next desktop
-        Binding(gesture: "swipe-up",    action: .keystroke("up",    [.control])), // Mission Control
+        GestureBinding(gesture: "swipe-left",  action: .keystroke("left",  [.control])), // previous desktop
+        GestureBinding(gesture: "swipe-right", action: .keystroke("right", [.control])), // next desktop
+        GestureBinding(gesture: "swipe-up",    action: .keystroke("up",    [.control])), // Mission Control
     ])
 }

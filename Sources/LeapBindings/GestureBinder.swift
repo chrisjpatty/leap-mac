@@ -3,7 +3,7 @@ import LeapGestures
 
 /// The result of dispatching one gesture event against a binding.
 public struct BindingOutcome: Sendable {
-    public let binding: Binding
+    public let binding: GestureBinding
     public let error: Error?
     public var ran: Bool { error == nil }
 }
@@ -11,10 +11,10 @@ public struct BindingOutcome: Sendable {
 /// Routes gesture events to actions. Reusable by any consumer (the CLI and the
 /// menu-bar app both drive this).
 public struct GestureBinder: Sendable {
-    public var bindings: [Binding]
+    public var bindings: [GestureBinding]
     public var runner: ActionRunner
 
-    public init(bindings: [Binding], runner: ActionRunner = ActionRunner()) {
+    public init(bindings: [GestureBinding], runner: ActionRunner = ActionRunner()) {
         self.bindings = bindings
         self.runner = runner
     }

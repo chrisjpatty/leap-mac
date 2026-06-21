@@ -11,10 +11,11 @@ public enum Modifier: String, Sendable, Codable, CaseIterable {
 ///   { "type": "shell", "command": "open -a Safari" }
 ///   { "type": "shortcut", "name": "Start Focus" }
 public struct Action: Sendable, Codable, Equatable {
-    public enum Kind: String, Sendable, Codable {
+    public enum Kind: String, Sendable, Codable, CaseIterable, Identifiable {
         case keystroke   // synthesize a key combo
         case shell       // run a shell command
         case shortcut    // run a macOS Shortcut by name
+        public var id: String { rawValue }
     }
 
     public var type: Kind

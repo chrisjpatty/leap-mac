@@ -17,6 +17,28 @@ func optValue(_ name: String) -> String? {
 }
 let seconds = optValue("--seconds").flatMap(Double.init)
 
+// Isolate keystroke delivery from the gesture pipeline: print real trust status
+// and fire Ctrl+→ then Ctrl+← so you can watch your desktops switch (no device).
+if args.contains("--diagnose") {
+    print("""
+    Keystrokes are delivered via System Events (honored for Spaces switching,
+    unlike raw CGEvent). macOS will ask once to allow controlling System Events —
+    approve it. Sending Ctrl+→ then Ctrl+← in 3s; watch your desktops slide over
+    and back…
+    """)
+    try? await Task.sleep(for: .seconds(3))
+    let runner = ActionRunner()
+    do {
+        try runner.run(.keystroke("right", [.control]))
+        try? await Task.sleep(for: .seconds(1))
+        try runner.run(.keystroke("left", [.control]))
+        print("Done. Desktops switched? You're set — run leap-bind and swipe.")
+    } catch {
+        print("Error:", error)
+    }
+    exit(0)
+}
+
 let configURL: URL = optValue("--config").map { URL(fileURLWithPath: $0) }
     ?? FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Application Support/LeapMac/bindings.json")
@@ -45,14 +67,9 @@ for b in config.bindings {
 }
 print("")
 
-// Warn early if keystrokes can't be delivered.
-if !dryRun, config.bindings.contains(where: { $0.action.type == .keystroke }),
-   !ActionRunner.isAccessibilityTrusted {
-    print("""
-    ⚠️  Accessibility permission not granted — macOS will silently drop keystrokes.
-       System Settings → Privacy & Security → Accessibility → enable this binary/terminal.
-
-    """)
+// Keystrokes go through System Events, which needs a one-time Automation approval.
+if config.bindings.contains(where: { $0.action.type == .keystroke }), !dryRun {
+    print("Keystrokes use System Events — approve the one-time \"control System Events\" prompt on first gesture.\n")
 }
 
 guard LeapCTrackingSource.isRuntimeInstalled else {

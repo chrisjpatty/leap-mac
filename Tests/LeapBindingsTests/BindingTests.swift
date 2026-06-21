@@ -9,25 +9,25 @@ private func event(_ kind: GestureEvent.Kind, _ hand: Chirality = .right) -> Ges
 
 final class BindingTests: XCTestCase {
     func testGestureNameMatching() {
-        let b = Binding(gesture: "swipe-left", action: .keystroke("left"))
+        let b = GestureBinding(gesture: "swipe-left", action: .keystroke("left"))
         XCTAssertTrue(b.matches(event(.swipe(.left))))
         XCTAssertFalse(b.matches(event(.swipe(.right))))
     }
 
     func testHandScoping() {
-        let b = Binding(gesture: "swipe-up", hand: "right", action: .keystroke("up"))
+        let b = GestureBinding(gesture: "swipe-up", hand: "right", action: .keystroke("up"))
         XCTAssertTrue(b.matches(event(.swipe(.up), .right)))
         XCTAssertFalse(b.matches(event(.swipe(.up), .left)))
     }
 
     func testPinchPhaseDefaultsToBegan() {
-        let b = Binding(gesture: "pinch", action: .shortcut("X"))
+        let b = GestureBinding(gesture: "pinch", action: .shortcut("X"))
         XCTAssertTrue(b.matches(event(.pinch(.began))))
         XCTAssertFalse(b.matches(event(.pinch(.ended))), "no phase → only 'began' fires")
     }
 
     func testExplicitEndedPhase() {
-        let b = Binding(gesture: "grab", phase: "ended", action: .shell("echo hi"))
+        let b = GestureBinding(gesture: "grab", phase: "ended", action: .shell("echo hi"))
         XCTAssertTrue(b.matches(event(.grab(.ended))))
         XCTAssertFalse(b.matches(event(.grab(.began))))
     }
@@ -40,7 +40,7 @@ final class BindingTests: XCTestCase {
 
     func testBinderRunsMatchingActionInDryRun() {
         let binder = GestureBinder(
-            bindings: [Binding(gesture: "swipe-left", action: .keystroke("left", [.command]))],
+            bindings: [GestureBinding(gesture: "swipe-left", action: .keystroke("left", [.command]))],
             runner: ActionRunner(dryRun: true))
         let hit = binder.handle(event(.swipe(.left)))
         XCTAssertEqual(hit.count, 1)
@@ -50,7 +50,7 @@ final class BindingTests: XCTestCase {
 
     func testUnknownKeyIsReported() {
         let binder = GestureBinder(
-            bindings: [Binding(gesture: "pinch", action: .keystroke("nope-key"))],
+            bindings: [GestureBinding(gesture: "pinch", action: .keystroke("nope-key"))],
             runner: ActionRunner(dryRun: true))
         let hit = binder.handle(event(.pinch(.began)))
         XCTAssertEqual(hit.count, 1)
