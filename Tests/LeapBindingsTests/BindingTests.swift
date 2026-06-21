@@ -1,0 +1,59 @@
+import XCTest
+import LeapCore
+import LeapGestures
+@testable import LeapBindings
+
+private func event(_ kind: GestureEvent.Kind, _ hand: Chirality = .right) -> GestureEvent {
+    GestureEvent(kind: kind, chirality: hand, position: .zero, time: 0)
+}
+
+final class BindingTests: XCTestCase {
+    func testGestureNameMatching() {
+        let b = Binding(gesture: "swipe-left", action: .keystroke("left"))
+        XCTAssertTrue(b.matches(event(.swipe(.left))))
+        XCTAssertFalse(b.matches(event(.swipe(.right))))
+    }
+
+    func testHandScoping() {
+        let b = Binding(gesture: "swipe-up", hand: "right", action: .keystroke("up"))
+        XCTAssertTrue(b.matches(event(.swipe(.up), .right)))
+        XCTAssertFalse(b.matches(event(.swipe(.up), .left)))
+    }
+
+    func testPinchPhaseDefaultsToBegan() {
+        let b = Binding(gesture: "pinch", action: .shortcut("X"))
+        XCTAssertTrue(b.matches(event(.pinch(.began))))
+        XCTAssertFalse(b.matches(event(.pinch(.ended))), "no phase → only 'began' fires")
+    }
+
+    func testExplicitEndedPhase() {
+        let b = Binding(gesture: "grab", phase: "ended", action: .shell("echo hi"))
+        XCTAssertTrue(b.matches(event(.grab(.ended))))
+        XCTAssertFalse(b.matches(event(.grab(.began))))
+    }
+
+    func testConfigRoundTrips() throws {
+        let data = try BindingConfig.sample.jsonData()
+        let decoded = try JSONDecoder().decode(BindingConfig.self, from: data)
+        XCTAssertEqual(decoded.bindings, BindingConfig.sample.bindings)
+    }
+
+    func testBinderRunsMatchingActionInDryRun() {
+        let binder = GestureBinder(
+            bindings: [Binding(gesture: "swipe-left", action: .keystroke("left", [.command]))],
+            runner: ActionRunner(dryRun: true))
+        let hit = binder.handle(event(.swipe(.left)))
+        XCTAssertEqual(hit.count, 1)
+        XCTAssertTrue(hit[0].ran)
+        XCTAssertTrue(binder.handle(event(.swipe(.right))).isEmpty)
+    }
+
+    func testUnknownKeyIsReported() {
+        let binder = GestureBinder(
+            bindings: [Binding(gesture: "pinch", action: .keystroke("nope-key"))],
+            runner: ActionRunner(dryRun: true))
+        let hit = binder.handle(event(.pinch(.began)))
+        XCTAssertEqual(hit.count, 1)
+        XCTAssertFalse(hit[0].ran, "unknown key should surface as an error, not run")
+    }
+}

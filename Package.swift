@@ -16,9 +16,12 @@ let package = Package(
         // Pure-Swift, hardware-agnostic. Build & test these on any Mac.
         .library(name: "LeapCore", targets: ["LeapCore"]),
         .library(name: "LeapGestures", targets: ["LeapGestures"]),
+        // Maps gestures to macOS actions (keystrokes / shell / Shortcuts).
+        .library(name: "LeapBindings", targets: ["LeapBindings"]),
         // Hardware-coupled. Requires the Ultraleap runtime to be installed.
         .library(name: "LeapDriver", targets: ["LeapDriver"]),
         .executable(name: "leap-monitor", targets: ["leap-monitor"]),
+        .executable(name: "leap-bind", targets: ["leap-bind"]),
     ],
     targets: [
         // MARK: Pure Swift (no LeapC dependency) ----------------------------
@@ -32,6 +35,14 @@ let package = Package(
         .testTarget(
             name: "LeapGesturesTests",
             dependencies: ["LeapGestures", "LeapCore"]
+        ),
+        .target(
+            name: "LeapBindings",
+            dependencies: ["LeapCore", "LeapGestures"]
+        ),
+        .testTarget(
+            name: "LeapBindingsTests",
+            dependencies: ["LeapBindings", "LeapGestures", "LeapCore"]
         ),
 
         // MARK: Hardware-coupled (needs installed Ultraleap runtime) --------
@@ -57,6 +68,10 @@ let package = Package(
         .executableTarget(
             name: "leap-monitor",
             dependencies: ["LeapDriver", "LeapGestures", "LeapCore"]
+        ),
+        .executableTarget(
+            name: "leap-bind",
+            dependencies: ["LeapDriver", "LeapGestures", "LeapCore", "LeapBindings"]
         ),
     ]
 )

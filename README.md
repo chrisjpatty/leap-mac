@@ -9,56 +9,82 @@ and the open-source mappers all target an API that no longer exists. The hardwar
 however, still works fine. This project rebuilds the missing software layer on top
 of Ultraleap's current tracking runtime.
 
-## What it is
+Verified end-to-end with an **original gen-1 controller** on an **M3 Max / macOS 26**.
 
-A small, layered library. Everything above the hardware seam is **pure Swift and
-hardware-agnostic**, so the gesture engine builds, runs, and unit-tests on any Mac
-— no device and no proprietary SDK required.
+## Layers
+
+Everything above the hardware seam is **pure Swift and hardware-agnostic**, so the
+gesture engine builds, runs, and unit-tests on any Mac — no device, no proprietary
+SDK. The core library emits `GestureEvent`s and binds nothing; what gestures *do*
+is a separate, optional layer.
 
 ```
-  Your app / menu-bar app   ← you decide what gestures DO (keystrokes, scripts, …)
-  ─────────────────────────
-  LeapGestures   gesture recognition (swipe / pinch / grab / …), extensible
+  leap-bind CLI · menu-bar app (planned)   ← front-ends
+  ─────────────────────────────────────
+  LeapBindings   gesture → action (keystroke / shell / Shortcut), JSON config
+  LeapGestures   recognition (swipe / pinch / grab), extensible & tested
   LeapCore       value types (Hand, Finger, Frame) + TrackingSource protocol
-  ─────────────────────────  ← hardware seam
+  ─────────────────────────────────────  ← hardware seam
   LeapDriver     LeapC-backed TrackingSource (arm64)
   CLeapC         system module → Ultraleap LeapSDK (libLeapC.dylib)
 ```
-
-The library **emits `GestureEvent`s and binds nothing**. Consumers own the actions.
 
 ## Status
 
 | Layer | State |
 |-------|-------|
-| `LeapCore`, `LeapGestures` | ✅ Working, tested (`swift test`) |
-| `leap-monitor --mock` | ✅ Working — full pipeline, no hardware |
-| `LeapDriver` (real device) | 🚧 Stub — wired to LeapC once the runtime is installed |
-| Reference menu-bar app | ⏳ Planned |
-
-## Try it now (no hardware)
-
-```sh
-swift test
-swift run leap-monitor --mock
-```
+| `LeapCore`, `LeapGestures` | ✅ Working, 14 tests green |
+| `LeapDriver` (real device) | ✅ Streaming live via LeapC |
+| `LeapBindings` + `leap-bind` | ✅ Gestures drive macOS actions |
+| `leap-monitor` | ✅ Live + `--mock` diagnostics |
+| Menu-bar app | ⏳ Planned (GUI over `LeapBindings`) |
 
 ## Hardware setup
 
 LeapC is Ultraleap's closed-source tracking library; it can't be redistributed, so
-you install their runtime once. It also gives you a visualizer to confirm your
-device tracks.
+install their runtime once.
 
-1. Install the Ultraleap tracking software for macOS (Apple Silicon). The original
-   gen-1 controller is known to track via **Gemini V5.2**; **Hyperion v6.2** is the
-   current official download (officially targets Leap Motion Controller 2 — try it
-   first, fall back to Gemini if your gen-1 isn't recognized).
+1. Install **Ultraleap Hyperion** (macOS, Apple Silicon) from the
+   [developer download page](https://developer.leapmotion.com/tracking-software-download).
+   Despite the docs saying "Leap Motion Controller 2 only," it works with the
+   original gen-1 controller in practice.
 2. Open the Ultraleap Control Panel → visualizer and confirm your hands track.
-3. Verify the SDK landed at `/Library/Application Support/Ultraleap/LeapSDK`
-   (override with `LEAPSDK_PATH` if installed elsewhere).
-4. `swift run leap-monitor` — prints recognized gestures from the live device.
+3. The SDK lands inside the app bundle at
+   `/Applications/Ultraleap Hand Tracking.app/Contents/LeapSDK` (override with
+   `LEAPSDK_PATH` if needed).
 
-## Extending
+## Use it
+
+```sh
+swift test                          # no hardware needed
+swift run leap-monitor              # print live tracking + gestures
+swift run leap-bind --dry-run       # show what your bindings WOULD do
+swift run leap-bind                 # live: gestures drive your Mac
+```
+
+`leap-bind` reads `~/Library/Application Support/LeapMac/bindings.json` (a starter
+file is written on first run). Keystroke actions need Accessibility permission
+(System Settings → Privacy & Security → Accessibility).
+
+### Binding config
+
+```json
+{
+  "bindings": [
+    { "gesture": "swipe-right", "action": { "type": "keystroke", "key": "right", "modifiers": ["control"] } },
+    { "gesture": "swipe-left",  "action": { "type": "keystroke", "key": "left",  "modifiers": ["control"] } },
+    { "gesture": "pinch", "hand": "right", "action": { "type": "shortcut", "name": "New Note" } },
+    { "gesture": "grab",  "hand": "left",  "action": { "type": "shell", "command": "open -a Safari" } }
+  ]
+}
+```
+
+- `gesture`: `swipe-left/right/up/down`, `pinch`, `grab`
+- `hand`: `left` / `right`, or omit for either
+- `phase` (pinch/grab only): `began` (default) or `ended`
+- `action.type`: `keystroke` (`key` + `modifiers`), `shell` (`command`), `shortcut` (`name`)
+
+## Extending recognizers
 
 Conform to `GestureRecognizer` and add it to a `GestureEngine`:
 
