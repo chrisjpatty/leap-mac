@@ -37,8 +37,23 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 </plist>
 PLIST
 
-# Ad-hoc sign so the bundle has a stable identity for TCC (Automation) grants.
-codesign --force --sign - "$APP" >/dev/null 2>&1 || echo "warning: codesign failed (continuing)"
+# Sign with a STABLE identity so TCC grants (Accessibility / Automation) persist
+# across rebuilds — ad-hoc signatures change every build and reset the grants.
+# Auto-detect a Developer ID or Apple Development identity; override with
+# LEAPMAC_SIGN_ID; fall back to ad-hoc if none is available.
+SIGN_ID="${LEAPMAC_SIGN_ID:-}"
+if [ -z "$SIGN_ID" ]; then
+    SIGN_ID="$(security find-identity -v -p codesigning | grep -m1 'Developer ID Application' | sed -E 's/.*"(.*)".*/\1/')"
+fi
+if [ -z "$SIGN_ID" ]; then
+    SIGN_ID="$(security find-identity -v -p codesigning | grep -m1 'Apple Development' | sed -E 's/.*"(.*)".*/\1/')"
+fi
+if [ -n "$SIGN_ID" ]; then
+    codesign --force --sign "$SIGN_ID" "$APP" && echo "signed: $SIGN_ID"
+else
+    echo "no stable identity found — ad-hoc signing (grants will NOT persist across rebuilds)"
+    codesign --force --sign - "$APP"
+fi
 
 echo "Built $APP"
 echo "Launch with:  open \"$APP\""
