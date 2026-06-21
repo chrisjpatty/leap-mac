@@ -89,6 +89,15 @@ struct SequenceEditorView: View {
                 .labelsHidden().frame(width: 90)
             }
 
+            if GestureCatalog.usesFingers(sequence.steps[i].gesture) {
+                Picker("", selection: fingersBinding(i)) {
+                    ForEach(GestureCatalog.fingerCounts, id: \.self) {
+                        Text($0 == "any" ? "any" : "\($0)f").tag($0)
+                    }
+                }
+                .labelsHidden().frame(width: 72)
+            }
+
             Spacer()
             Button(role: .destructive) {
                 sequence.steps.remove(at: i)
@@ -162,6 +171,11 @@ struct SequenceEditorView: View {
     private func phaseBinding(_ i: Int) -> Binding<String> {
         Binding(get: { sequence.steps[i].phase ?? "began" },
                 set: { sequence.steps[i].phase = $0 })
+    }
+
+    private func fingersBinding(_ i: Int) -> Binding<String> {
+        Binding(get: { sequence.steps[i].fingers.map(String.init) ?? "any" },
+                set: { sequence.steps[i].fingers = ($0 == "any") ? nil : Int($0) })
     }
 
     private func stringBinding(_ key: WritableKeyPath<Action, String?>) -> Binding<String> {

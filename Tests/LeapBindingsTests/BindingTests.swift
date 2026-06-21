@@ -48,6 +48,17 @@ final class BindingTests: XCTestCase {
         XCTAssertTrue(binder.handle(event(.swipe(.right))).isEmpty)
     }
 
+    func testFingerCountConstraint() {
+        func swipe(_ f: Int?) -> GestureEvent {
+            GestureEvent(kind: .swipe(.left), chirality: .right, position: .zero, time: 0, fingerCount: f)
+        }
+        let two = GesturePattern(gesture: "swipe-left", fingers: 2)
+        XCTAssertTrue(two.matches(swipe(2)))
+        XCTAssertFalse(two.matches(swipe(3)))
+        XCTAssertFalse(two.matches(swipe(nil)))
+        XCTAssertTrue(GesturePattern(gesture: "swipe-left").matches(swipe(3))) // "any" matches
+    }
+
     func testUnknownKeyIsReported() {
         let binder = GestureBinder(
             bindings: [GestureBinding(gesture: "pinch", action: .keystroke("nope-key"))],

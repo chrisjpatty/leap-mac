@@ -221,13 +221,15 @@ final class AppModel: ObservableObject {
         if d.phase == "ended" { return } // capture each gesture once, not its release
         guard let id = recordingSequenceID,
               let idx = sequences.firstIndex(where: { $0.id == id }) else { return }
-        sequences[idx].steps.append(GesturePattern(gesture: d.name))
+        sequences[idx].steps.append(GesturePattern(gesture: d.name, fingers: event.fingerCount))
     }
 
     /// Friendly HUD label; nil for events we don't flash (gesture releases).
     static func hudLabel(_ event: GestureEvent) -> String? {
         switch event.kind {
-        case .swipe(let dir):               return "swipe \(dir.rawValue)"
+        case .swipe(let dir):
+            let f = (event.fingerCount.flatMap { $0 > 0 ? "\($0)-finger " : nil }) ?? ""
+            return "\(f)swipe \(dir.rawValue)"
         case .pinch(.began):                return "pinch"
         case .grab(.began):                 return "grab"
         case .pinch(.ended), .grab(.ended): return nil

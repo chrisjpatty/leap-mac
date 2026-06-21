@@ -9,14 +9,17 @@ private func frame(
     chirality: Chirality = .right,
     velocity: Vector3 = .zero,
     grab: Float = 0,
-    pinch: Float = 0
+    pinch: Float = 0,
+    extendedFingers: Int = 0
 ) -> TrackingFrame {
     let hand = Hand(
         id: 1, chirality: chirality,
         palmPosition: Vector3(0, 150, 0), palmNormal: Vector3(0, -1, 0),
         palmVelocity: velocity, direction: Vector3(0, 0, -1),
         grabStrength: grab, pinchStrength: pinch, confidence: 1,
-        fingers: []
+        fingers: [FingerType.index, .middle, .ring, .pinky].enumerated().map {
+            Finger(type: $1, tipPosition: .zero, direction: .zero, isExtended: $0 < extendedFingers)
+        }
     )
     return TrackingFrame(id: id, timestamp: Int64(time * 1_000_000), hands: [hand])
 }
@@ -34,10 +37,12 @@ final class GestureTests: XCTestCase {
         XCTAssertTrue(events.isEmpty)
     }
 
-    func testClosedHandDoesNotSwipe() async {
+    func testSwipeCapturesFingerPoseFromRest() async {
         let engine = GestureEngine(recognizers: [SwipeRecognizer()])
-        let events = await engine.process(frame(velocity: Vector3(800, 0, 0), grab: 1.0))
-        XCTAssertTrue(events.isEmpty)
+        _ = await engine.process(frame(time: 0, velocity: .zero, extendedFingers: 2))    // rest pose
+        let fired = await engine.process(frame(time: 0.1, velocity: Vector3(800, 0, 0), extendedFingers: 2))
+        XCTAssertEqual(fired.map(\.kind), [.swipe(.right)])
+        XCTAssertEqual(fired.first?.fingerCount, 2)
     }
 
     func testPinchBeginsThenEndsWithHysteresis() async {

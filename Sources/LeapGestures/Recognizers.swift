@@ -1,24 +1,26 @@
 import Foundation
 import LeapCore
 
-/// Fast directional hand motion → `.swipe`. Uses the tracker's palm velocity and
-/// requires a roughly-open hand. To avoid "ping-pong" (a return stroke reading as
-/// the opposite swipe), the hand must slow back down below `rearmSpeed` before it
-/// can fire again — so one physical flick produces exactly one swipe.
+/// Fast directional hand motion → `.swipe`, tagged with the extended non-thumb
+/// finger count (0–4) so a 1-/2-/3-finger swipe is distinguishable from an open
+/// hand. The pose is sampled while the hand is *not* mid-swipe (fingers blur
+/// during the fast motion). To avoid "ping-pong" (a return stroke reading as the
+/// opposite swipe), the hand must slow below `rearmSpeed` before it can fire again.
 public final class SwipeRecognizer: GestureRecognizer {
     public var minSpeed: Float          // mm/s along the dominant axis to fire
     public var rearmSpeed: Float        // must drop below this to re-arm
-    public var maxGrabStrength: Float   // hand must be at least this open
     public var cooldown: TimeInterval   // hard floor between fires
 
-    private struct State { var lastFire: TimeInterval = -.greatestFiniteMagnitude; var armed = true }
+    private struct State {
+        var lastFire: TimeInterval = -.greatestFiniteMagnitude
+        var armed = true
+        var poseFingers = 0             // sampled just before the swipe
+    }
     private var state: [Chirality: State] = [:]
 
-    public init(minSpeed: Float = 600, rearmSpeed: Float = 250,
-                maxGrabStrength: Float = 0.5, cooldown: TimeInterval = 0.3) {
+    public init(minSpeed: Float = 600, rearmSpeed: Float = 250, cooldown: TimeInterval = 0.3) {
         self.minSpeed = minSpeed
         self.rearmSpeed = rearmSpeed
-        self.maxGrabStrength = maxGrabStrength
         self.cooldown = cooldown
     }
 
@@ -32,11 +34,16 @@ public final class SwipeRecognizer: GestureRecognizer {
 
             let v = hand.palmVelocity
             let ax = abs(v.x), ay = abs(v.y)
-            // Re-arm once the hand has clearly slowed (end of a stroke / at rest).
-            if max(ax, ay) < rearmSpeed { st.armed = true }
+            let speed = max(ax, ay)
 
-            guard hand.grabStrength <= maxGrabStrength,
-                  st.armed, frame.time - st.lastFire >= cooldown else { continue }
+            // Capture the deliberate finger pose before the hand accelerates.
+            if speed < minSpeed {
+                st.poseFingers = hand.fingers.lazy.filter { $0.type != .thumb && $0.isExtended }.count
+            }
+            // Re-arm once the hand has clearly slowed (end of a stroke / at rest).
+            if speed < rearmSpeed { st.armed = true }
+
+            guard st.armed, frame.time - st.lastFire >= cooldown else { continue }
 
             let direction: SwipeDirection?
             if ax >= minSpeed && ax >= ay {
@@ -52,7 +59,8 @@ public final class SwipeRecognizer: GestureRecognizer {
                 events.append(GestureEvent(kind: .swipe(direction),
                                            chirality: hand.chirality,
                                            position: hand.palmPosition,
-                                           time: frame.time))
+                                           time: frame.time,
+                                           fingerCount: st.poseFingers))
             }
         }
         return events
