@@ -17,7 +17,7 @@ final class HUDModel: ObservableObject {
     func show(_ text: String, isSequence: Bool) {
         item = Item(text: text, isSequence: isSequence)
         clearTask?.cancel()
-        let hold = isSequence ? 1.6 : 1.0
+        let hold = isSequence ? 2.0 : 1.1
         clearTask = Task { [weak self] in
             do { try await Task.sleep(for: .seconds(hold)) }
             catch { return } // replaced by a newer item — don't clear it
@@ -83,7 +83,9 @@ final class OverlayController {
         w.isOpaque = false
         w.backgroundColor = .clear
         w.hasShadow = false
-        w.level = .statusBar
+        // Above the Spaces-switch transition the WindowServer composites, so the
+        // HUD stays visible while desktops slide.
+        w.level = .screenSaver
         w.ignoresMouseEvents = true
         w.isReleasedWhenClosed = false
         w.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
@@ -92,6 +94,13 @@ final class OverlayController {
         host.autoresizingMask = [.width, .height]
         w.contentView = host
         window = w
+
+        // After a desktop switch, re-assert the overlay so it's present on the new space.
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.window?.orderFrontRegardless() }
+        }
     }
 
     private func reposition() {
