@@ -65,11 +65,13 @@ extension Action: CustomStringConvertible {
 public enum ActionError: Error, CustomStringConvertible {
     case missingField(String)
     case unknownKey(String)
+    case scriptFailed(String)
 
     public var description: String {
         switch self {
         case .missingField(let f): return "action is missing required field: \(f)"
         case .unknownKey(let k):   return "unknown key name: \(k)"
+        case .scriptFailed(let m): return "keystroke failed: \(m)"
         }
     }
 }

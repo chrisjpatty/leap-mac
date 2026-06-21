@@ -31,9 +31,18 @@ public struct ActionRunner: Sendable {
     }
 
     private func postKeystroke(_ action: Action) throws {
-        let script = try Self.keystrokeAppleScript(action) // validates key + modifiers
+        let source = try Self.keystrokeAppleScript(action) // validates key + modifiers
         if dryRun { return }
-        try launch("/usr/bin/osascript", ["-e", script])
+        // Run the AppleScript in-process so the Apple-event is attributed to THIS
+        // app (clean Automation prompt + stable grant), not a spawned osascript.
+        var errorInfo: NSDictionary?
+        NSAppleScript(source: source)?.executeAndReturnError(&errorInfo)
+        if let errorInfo {
+            let message = (errorInfo[NSAppleScript.errorMessage] as? String)
+                ?? (errorInfo[NSAppleScript.errorBriefMessage] as? String)
+                ?? "error \(errorInfo[NSAppleScript.errorNumber] ?? "?")"
+            throw ActionError.scriptFailed(message)
+        }
     }
 
     /// Builds `tell application "System Events" to key code N using {control down}`.
