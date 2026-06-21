@@ -1,4 +1,6 @@
 import SwiftUI
+import AppKit
+import ApplicationServices
 import LeapCore
 import LeapGestures
 import LeapDriver
@@ -169,19 +171,36 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// Deliberately trigger the "control System Events" Automation prompt so the
-    /// user can grant keystroke permission outside of a live gesture.
+    var accessibilityTrusted: Bool { AXIsProcessTrusted() }
+
+    /// Request both permissions keystroke actions need, outside a live gesture:
+    /// Accessibility (to synthesize keys) and Automation (to drive System Events).
     func authorizeKeystrokes() {
-        var err: NSDictionary?
+        // Accessibility — prompts and adds LeapMac to the list (user toggles it on).
+        let axTrusted = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
+
+        // Automation — probe triggers the "control System Events" prompt.
+        var aeErr: NSDictionary?
         NSAppleScript(source: "tell application \"System Events\" to count processes")?
-            .executeAndReturnError(&err)
-        if let err {
-            let msg = (err[NSAppleScript.errorMessage] as? String) ?? "\(err)"
-            lastActionError = "Authorization failed: \(msg)"
-            append(GestureLogEntry(text: "✗ keystroke authorization: \(msg)"))
-        } else {
+            .executeAndReturnError(&aeErr)
+        let automationOK = (aeErr == nil)
+
+        if axTrusted && automationOK {
             lastActionError = nil
             append(GestureLogEntry(text: "✓ keystroke control authorized"))
+        } else {
+            var needs: [String] = []
+            if !axTrusted { needs.append("enable LeapMac in Accessibility") }
+            if !automationOK { needs.append("allow controlling System Events") }
+            let msg = "Needs: " + needs.joined(separator: " + ")
+            lastActionError = msg
+            append(GestureLogEntry(text: "⚠️ \(msg)"))
+        }
+    }
+
+    func openAccessibilitySettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+            NSWorkspace.shared.open(url)
         }
     }
 

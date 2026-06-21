@@ -48,6 +48,7 @@ struct MenuBarContent: View {
         Divider()
 
         Button("Authorize keystroke control…") { model.authorizeKeystrokes() }
+        Button("Open Accessibility Settings…") { model.openAccessibilitySettings() }
 
         Button("Open Designer…") {
             NSApp.setActivationPolicy(.regular)
