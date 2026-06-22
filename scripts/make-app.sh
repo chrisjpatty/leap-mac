@@ -55,5 +55,9 @@ else
     codesign --force --sign - "$APP"
 fi
 
+# Refresh LaunchServices registration so a freshly re-signed bundle launches
+# cleanly (avoids the occasional `open` error -600 on rapid rebuild/relaunch).
+"/System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/LaunchServices.framework/Versions/A/Support/lsregister" -f "$APP" 2>/dev/null || true
+
 echo "Built $APP"
 echo "Launch with:  open \"$APP\""
