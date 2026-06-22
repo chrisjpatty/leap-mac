@@ -28,12 +28,22 @@ final class AppModel: ObservableObject {
     /// The on-screen gesture HUD.
     let hud = HUDModel()
     private lazy var overlay = OverlayController(hud: hud)
-    @Published var overlayEnabled: Bool = (UserDefaults.standard.object(forKey: "overlayEnabled") as? Bool) ?? true {
+
+    /// Flash each recognized gesture.
+    @Published var showGestureOverlay: Bool = (UserDefaults.standard.object(forKey: "showGestureOverlay") as? Bool) ?? true {
         didSet {
-            UserDefaults.standard.set(overlayEnabled, forKey: "overlayEnabled")
-            overlay.setEnabled(overlayEnabled)
+            UserDefaults.standard.set(showGestureOverlay, forKey: "showGestureOverlay")
+            overlay.setEnabled(overlayActive)
         }
     }
+    /// Flash the name when a full sequence fires.
+    @Published var showSequenceOverlay: Bool = (UserDefaults.standard.object(forKey: "showSequenceOverlay") as? Bool) ?? true {
+        didSet {
+            UserDefaults.standard.set(showSequenceOverlay, forKey: "showSequenceOverlay")
+            overlay.setEnabled(overlayActive)
+        }
+    }
+    private var overlayActive: Bool { showGestureOverlay || showSequenceOverlay }
 
     private let source = LeapCTrackingSource()
     private let recognizers = GestureEngine.defaultRecognizers()
@@ -66,7 +76,7 @@ final class AppModel: ObservableObject {
     init() {
         load()
         syncMatcher()
-        overlay.setEnabled(overlayEnabled)
+        overlay.setEnabled(overlayActive)
         start()
     }
 
@@ -146,7 +156,7 @@ final class AppModel: ObservableObject {
             let events = recognizers.flatMap { $0.process(frame) }
             for event in events {
                 append(GestureLogEntry(text: event.description))
-                if overlayEnabled, let label = Self.hudLabel(event) { hud.show(label, isSequence: false) }
+                if showGestureOverlay, let label = Self.hudLabel(event) { hud.show(label, isSequence: false) }
                 if isRecording { recordStep(event); continue }
                 if enabled { fire(matcher.process(event, now: frame.time)) }
             }
@@ -157,7 +167,7 @@ final class AppModel: ObservableObject {
     private func fire(_ fired: [GestureSequence]) {
         for seq in fired {
             // Always confirm recognition first — independent of whether the action succeeds.
-            if overlayEnabled { hud.show(seq.name, isSequence: true) }
+            if showSequenceOverlay { hud.show(seq.name, isSequence: true) }
             let entry = GestureLogEntry(text: "▶ \(seq.name)  ·  \(seq.action)", fired: true)
             lastFired = entry
             append(entry)

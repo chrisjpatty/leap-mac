@@ -35,12 +35,12 @@ private struct HUDView: View {
             if let item = hud.item {
                 chip(item)
                     .id(item.id)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .transition(.opacity)        // appear and fade out in place — no slide
                     .padding(.bottom, 72)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .animation(.spring(response: 0.3, dampingFraction: 0.8), value: hud.item)
+        .animation(.easeInOut(duration: 0.22), value: hud.item)
         .allowsHitTesting(false)
     }
 
